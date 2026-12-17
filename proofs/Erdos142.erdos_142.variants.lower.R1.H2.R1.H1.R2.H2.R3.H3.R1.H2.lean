@@ -1,63 +1,49 @@
 import OMAReductions.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R2_H2_R3_H3_R1
 
-theorem OMA.solution : OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R2_H2_R3_H3_R1.H2 := by
+open Finset
+
+-- Translate the representatives by one so the interval starts at one.
+theorem OMA.solution :
+    OMA.R_Erdos142_erdos_142_variants_lower_R1_H2_R1_H1_R2_H2_R3_H3_R1.H2 := by
   intro k p hk hp E hE
-  have : NeZero p := ⟨by omega⟩
-  set S : Finset ℕ := E.image (fun x => x.val + 1) with hSdef
-  have hinj : Set.InjOn (fun x : ZMod p => x.val + 1) (E : Set (ZMod p)) := by
-    intro x _ y _ hxy
-    simp only at hxy
-    exact ZMod.val_injective p (by omega)
-  have hcard : S.card = E.card := Finset.card_image_of_injOn hinj
-  have hsub : S ⊆ Finset.Icc 1 p := by
-    intro y hy
-    obtain ⟨x, _, rfl⟩ := Finset.mem_image.mp hy
-    have := ZMod.val_lt x
-    simp only [Finset.mem_Icc]
-    omega
-  have hfree : (S : Set ℕ).IsAPOfLengthFree k := by
-    intro t ht hAP
-    exfalso
-    obtain ⟨a, d, hc, rfl⟩ := hAP
-    have mem : ∀ n : ℕ, n < k → a + n * d ∈ S := fun n hn =>
-      ht ⟨n, by exact_mod_cast hn, by simp [smul_eq_mul]⟩
-    have hval : ∀ n, n < k → ∃ e ∈ E, e.val + 1 = a + n * d := fun n hn => by
-      obtain ⟨e, he, h⟩ := Finset.mem_image.mp (mem n hn)
-      exact ⟨e, he, h⟩
-    have hd : d ≠ 0 := by
-      rintro rfl
-      have hset : {x | ∃ n : ℕ, ∃ _ : (n : ℕ∞) < (k : ℕ∞), a + n • (0 : ℕ) = x} = ({a} : Set ℕ) := by
-        ext x
-        simp only [smul_zero, add_zero, Set.mem_ofPred_eq, Set.mem_singleton_iff]
-        constructor
-        · rintro ⟨n, _, rfl⟩; rfl
-        · rintro rfl; exact ⟨0, by exact_mod_cast (by omega : 0 < k), rfl⟩
-      rw [hset] at hc
-      simp at hc
-      have : (k : ℕ∞) = 1 := hc.symm
-      norm_cast at this
-      omega
-    obtain ⟨e0, _, h0⟩ := hval 0 (by omega)
-    obtain ⟨e1, _, h1⟩ := hval 1 (by omega)
-    have l0 := ZMod.val_lt e0
-    have l1 := ZMod.val_lt e1
-    simp only [zero_mul, add_zero, one_mul] at h0 h1
-    apply hE
-    refine ⟨((a - 1 : ℕ) : ZMod p), (d : ZMod p), ?_, ?_⟩
-    · intro h
-      rw [ZMod.natCast_eq_zero_iff] at h
-      have := Nat.le_of_dvd (by omega) h
-      omega
-    · intro i hi
-      obtain ⟨e, he, h⟩ := hval i hi
-      have : ((a - 1 : ℕ) : ZMod p) + (i : ZMod p) * (d : ZMod p) = ((e.val : ℕ) : ZMod p) := by
-        rw [← Nat.cast_mul, ← Nat.cast_add]
-        congr 1
-        omega
-      rw [this, ZMod.natCast_zmod_val]
-      exact he
+  have : NeZero p := ⟨hp.ne'⟩
+  let S := E.image fun x => x.val + 1
+  have hs : S ⊆ Icc 1 p := by
+    intro n hn
+    obtain ⟨x, _, rfl⟩ := mem_image.mp hn
+    exact mem_Icc.mpr ⟨by omega, x.val_lt⟩
+  unfold Erdos142.r Set.IsAPOfLengthFree.maxCard
   apply le_csSup
-  · refine ⟨p, ?_⟩
-    rintro _ ⟨T, hT, _, rfl⟩
-    simpa using Finset.card_le_card hT
-  · exact ⟨S, hsub, hfree, hcard⟩
+  · refine ⟨(Icc 1 p).card, ?_⟩
+    rintro _ ⟨_, h, _, rfl⟩
+    exact card_le_card h
+  refine ⟨S, hs, ?_, card_image_of_injective _ (Nat.succ_injective.comp (ZMod.val_injective p))⟩
+  intro T ht hT
+  obtain ⟨a, d, hc, he⟩ := hT
+  rw [he] at ht
+  have mem (i : ℕ) (hi : i < k) : a + i * d ∈ S :=
+    ht ⟨i, by exact_mod_cast hi, by simp [smul_eq_mul]⟩
+  have hd : d ≠ 0 := by
+    rintro rfl
+    have sub : T ⊆ {a} := by
+      rw [he]
+      rintro x ⟨i, _, rfl⟩
+      simp
+    change T.encard = (k : ℕ∞) at hc
+    have h := Set.encard_mono sub
+    rw [hc, Set.encard_singleton] at h
+    norm_cast at h
+    omega
+  have h := (mem_Icc.mp (hs (mem 0 (by omega)))).1
+  have g := (mem_Icc.mp (hs (mem 1 (by omega)))).2
+  simp at h g
+  exfalso
+  apply hE
+  refine ⟨(a : ZMod p) - 1, d, ?_, ?_⟩
+  · rw [Ne, ZMod.natCast_eq_zero_iff]
+    exact Nat.not_dvd_of_pos_of_lt (by omega) (by omega)
+  · intro i hi
+    obtain ⟨x, hx, eq⟩ := mem_image.mp (mem i hi)
+    have e := congrArg (fun t : ℕ => (t : ZMod p)) eq
+    simp only [Nat.cast_add, Nat.cast_one, Nat.cast_mul, ZMod.natCast_zmod_val] at e
+    rwa [sub_add_eq_add_sub, ← e, add_sub_cancel_right]
